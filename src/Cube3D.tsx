@@ -1,22 +1,11 @@
 import React from 'react';
 import * as THREE from 'three';
 
-export type Move = string;
-type Coord={x:number;y:number;z:number};
+import {NORMALS,moveForTurn,parseMove,rotateCoord} from './cubeMoves';
+import type {Coord,Face,Move,QuarterTurn} from './cubeMoves';
 
 const COLORS=[0xf7f7f7,0xffd500,0xe53935,0xff8c42,0x31a85b,0x2f80ed];
-const NORMALS:Record<string,Coord>={U:{x:0,y:1,z:0},D:{x:0,y:-1,z:0},R:{x:1,y:0,z:0},L:{x:-1,y:0,z:0},F:{x:0,y:0,z:1},B:{x:0,y:0,z:-1}};
-const rotateCoord=(p:Coord,a:Coord):Coord=>{
- if(a.x)return{x:p.x,y:a.x*p.z,z:-a.x*p.y};
- if(a.y)return{x:-a.y*p.z,y:p.y,z:a.y*p.x};
- return{x:a.z*p.y,y:-a.z*p.x,z:p.z};
-};
-const moveInfo=(move:Move)=>{
- const face=move[0],axis=NORMALS[face];
- const base=axis.y?Math.PI/2:-Math.PI/2;
- return{face,axis,angle:(move.endsWith("'")?-base:base)};
-};
-const faceFromNormal=(n:THREE.Vector3)=>{
+const faceFromNormal=(n:THREE.Vector3):Face=>{
  const ax=Math.abs(n.x),ay=Math.abs(n.y),az=Math.abs(n.z);
  if(ax>=ay&&ax>=az)return n.x>0?'R':'L';
  if(ay>=ax&&ay>=az)return n.y>0?'U':'D';
@@ -70,7 +59,7 @@ export default function Cube3D({command,onMove,onBusyChange}:Props){
     new THREE.MeshStandardMaterial({color:z===-1?COLORS[5]:0x08090c,roughness:.25,metalness:.08})
    ];
    const mesh=new THREE.Mesh(geometry,mats);
-   mesh.position.set(x,y,z);mesh.userData.coord={x,y,z};mesh.userData.cubie=true;
+   mesh.position.set(x,y,z);mesh.userData.coord={x,y,z};mesh.userData.homeCoord={x,y,z};mesh.userData.cubie=true;
    root.add(mesh);cubies.push(mesh);
   };
   for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++)makeCubie(x,y,z);
@@ -90,7 +79,9 @@ export default function Cube3D({command,onMove,onBusyChange}:Props){
    queue=[];
    root.rotation.set(-.24,-.58,.03);
    for(const c of cubies){
-    const p=c.userData.coord as Coord;
+    const p=c.userData.homeCoord as Coord;
+    c.userData.coord=p;
+    c.quaternion.identity();
     c.position.set(p.x,p.y,p.z);
     root.add(c);
    }
@@ -98,7 +89,9 @@ export default function Cube3D({command,onMove,onBusyChange}:Props){
 
   const animateMove=(move:Move)=>{
    if(destroyed)return;
-   const {axis,angle}=moveInfo(move);
+   const info=parseMove(move);
+   if(!info)return;
+   const {axis,angle,quarter}=info;
    const selected=cubies.filter(c=>{
     const p=c.userData.coord as Coord;
     return (axis.x&&p.x===axis.x)||(axis.y&&p.y===axis.y)||(axis.z&&p.z===axis.z);
@@ -123,7 +116,7 @@ export default function Cube3D({command,onMove,onBusyChange}:Props){
 
     selected.forEach(c=>{
      const p=c.userData.coord as Coord;
-     const np=rotateCoord(p,axis);
+     const np=rotateCoord(p,axis,quarter);
      c.userData.coord=np;
      root.attach(c);
      c.position.set(np.x,np.y,np.z);
@@ -147,7 +140,7 @@ export default function Cube3D({command,onMove,onBusyChange}:Props){
   };
 
   type DragState={
-   x:number;y:number;face:string;axis:Coord;
+   x:number;y:number;face:Face;axis:Coord;
    pivot:THREE.Group;selected:THREE.Mesh[];
    plane:THREE.Plane;center:THREE.Vector3;worldAxis:THREE.Vector3;
    startVector:THREE.Vector3;angle:number;pointerId:number;
@@ -198,10 +191,11 @@ export default function Cube3D({command,onMove,onBusyChange}:Props){
 
     if(target!==0){
      const face=d.face;
-     const move=face+(target<0?"'":"");
+     const quarter:QuarterTurn=target<0?-1:1;
+     const move=moveForTurn(face,quarter);
      d.selected.forEach(c=>{
       const p=c.userData.coord as Coord;
-      const np=rotateCoord(p,d.axis);
+      const np=rotateCoord(p,d.axis,quarter);
       c.userData.coord=np;
       root.attach(c);
       c.position.set(np.x,np.y,np.z);

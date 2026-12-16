@@ -1,9 +1,9 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import Cube3D, {Move} from './Cube3D';
+import Cube3D from './Cube3D';
+import {FACES,inverseMove} from './cubeMoves';
+import type {Face,Move} from './cubeMoves';
 import './styles.css';
-
-const FACES=['U','R','F','D','L','B'] as const;
 
 function App(){
  const [history,setHistory]=React.useState<Move[]>([]);
@@ -18,18 +18,18 @@ function App(){
  const reset=()=>{if(busy)return;id.current++;setCommand({id:id.current,reset:true});setHistory([]);setSeconds(0)};
  const scramble=()=>{
   if(busy)return;
-  const seq:Move[]=[];let last='';
+  const seq:Move[]=[];let last:Face|undefined;
   for(let i=0;i<20;i++){
    let f=FACES[Math.floor(Math.random()*FACES.length)];
    while(f===last)f=FACES[Math.floor(Math.random()*FACES.length)];
-   seq.push(f+(Math.random()<.5?'':"'"));last=f;
+   seq.push(Math.random()<.5?f:`${f}'`);last=f;
   }
   id.current++;setCommand({id:id.current,sequence:seq});setHistory(seq);setSeconds(0);
  };
  const undo=()=>{
   if(busy||!history.length)return;
   const last=history[history.length-1];
-  const inverse=last.endsWith("'")?last[0]:last[0]+"'";
+  const inverse=inverseMove(last);
   id.current++;setCommand({id:id.current,move:inverse});setHistory(h=>h.slice(0,-1));
  };
 
