@@ -17,4 +17,10 @@ CUBE//OS is being built as a visual cube laboratory—not just another cube simu
 - [ ] Solve analytics and generative visualization
 
 ## Development
-The project is intentionally starting with the cube engine before the visual layer so every later feature can rely on a correct, testable state model.
+The 3D cube uses a tested integer quarter-turn model so the animated layer and its logical coordinates stay in sync. The current UI has scramble, undo and reset; the solver and replay roadmap items are not implemented.
+
+Run the move tests with Node.js 22.18 or later:
+
+```sh
+npm test
+```
